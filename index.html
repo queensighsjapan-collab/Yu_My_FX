@@ -133,6 +133,44 @@
   #card-games{ --card-color: var(--c3); --card-glow: rgba(178,107,255,0.35); }
   #card-synth{ --card-color: var(--c4); --card-glow: rgba(255,176,46,0.35); }
 
+  .store{
+    width: 100%;
+    max-width: 1280px;
+    margin-top: 26px;
+    display:block;
+    text-decoration:none;
+    color: inherit;
+    background: linear-gradient(180deg, #12160f, #0a0d16);
+    border: 1px solid #a3e635;
+    border-radius: 12px;
+    padding: 26px 28px 22px;
+    text-align:center;
+    transition: transform .25s ease, box-shadow .25s ease;
+  }
+  .store:hover{
+    transform: translateY(-4px);
+    box-shadow: 0 10px 40px -10px rgba(163,230,53,0.35), inset 0 0 0 1px #a3e635;
+  }
+  .store .label{
+    font-size: 17px;
+    letter-spacing: 2px;
+    color: #a3e635;
+    margin-bottom: 8px;
+  }
+  .store .desc{
+    font-size: 11px;
+    line-height: 1.8;
+    color: var(--ink-dim);
+    letter-spacing: 0.5px;
+  }
+  .store .prods{
+    margin-top: 12px;
+    font-size: 12px;
+    letter-spacing: 1px;
+    color: var(--ink);
+    line-height: 2;
+  }
+
   footer{
     margin-top: 60px;
     font-size: 10px;
@@ -206,6 +244,12 @@
       <span class="tag">SOUND</span>
     </a>
   </div>
+
+  <a class="store" href="https://queensighs.gumroad.com" target="_blank" rel="noopener">
+    <div class="label">YM PLUGINS — OFFICIAL STORE</div>
+    <div class="desc">無料ツールの作者による、DAW用プラグイン（VST3 / AU）を Gumroad で販売中</div>
+    <div class="prods">YM TAPELOOM — 24-Voice Tape Instrument $19<br>YM SNOUT — Bass Synth $15<br>YM FINAL STAGE Complete Edition $15</div>
+  </a>
 
   <footer>YU_MY_LOVE TOOL BOX — ROOT SYSTEM</footer>
 
