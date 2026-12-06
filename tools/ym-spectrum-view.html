@@ -256,7 +256,7 @@
       <button id="themeBtn" type="button">THEME: NEON</button>
     </div>
     <div class="row">
-      <button id="playBtn" type="button">&#9654; PLAY</button>
+      <button id="playBtn" type="button">&#9654; START</button>
       <button id="stopBtn" type="button">&#9632; STOP</button>
       <div id="timeLabel">0:00 / 0:00</div>
       <input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek">
@@ -296,9 +296,9 @@
       <button id="recBtn" type="button" title="Capture the visuals + sound to a video file">&#9679; RECORD VIDEO</button>
       <span id="recInd"><span id="recDot"></span>REC</span>
       <span id="recTime">00:00</span>
-      <span id="recStatus">READY — PLAY A TRACK, THEN HIT RECORD</span>
+      <span id="recStatus">READY — PRESS START OR RECORD</span>
       <span class="sep"></span>
-      <span class="rec-hint">SAVES VIDEO + SOUND · MP4 IF SUPPORTED / WEBM FALLBACK</span>
+      <span class="rec-hint">RECORD STARTS PLAYBACK FROM THE CUE POINT · SAVES VIDEO + SOUND · MP4 IF SUPPORTED / WEBM FALLBACK</span>
       <span class="credit">YM SPECTRUM VIEW — FREE</span>
     </div>
   </div>
@@ -573,6 +573,10 @@
     objectUrl = URL.createObjectURL(file);
     player.src = objectUrl;
     player.load();
+    /* Cue only — do NOT autoplay. Stay paused at 0:00 so the user can
+       press START or RECORD VIDEO to begin from the very beginning. */
+    try { player.pause(); } catch (err) {}
+    try { player.currentTime = 0; } catch (err2) {}
     hasFile = true;
     currentBaseName = file.name.replace(/\.[^.]*$/, '');
     fileNameEl.textContent = file.name;
@@ -580,9 +584,9 @@
     dropMsg.style.display = 'none';
     resetPeaks();
     clearSpectrogram();
-    var p = player.play();
-    if (p && p.catch) p.catch(function () { updatePlayBtn(); });
     updatePlayBtn();
+    updateTime();
+    setRecStatus('READY — PRESS START OR RECORD');
   }
   function resetPeaks() {
     if (peakData) { for (var i = 0; i < peakData.length; i++) peakData[i] = -120; }
@@ -621,15 +625,32 @@
   });
 
   /* ---------- transport ---------- */
+  function isAtStart() {
+    return !player.currentTime || player.currentTime < 0.05;
+  }
   function updatePlayBtn() {
-    playBtn.innerHTML = (!player.paused && !player.ended) ? '&#10074;&#10074; PAUSE' : '&#9654; PLAY';
+    if (!player.paused && !player.ended) {
+      playBtn.innerHTML = '&#10074;&#10074; PAUSE';
+    } else if (player.ended || isAtStart()) {
+      playBtn.innerHTML = '&#9654; START';
+    } else {
+      playBtn.innerHTML = '&#9654; RESUME';
+    }
+  }
+  function playFromCue() {
+    ensureGraph(); resumeCtx();
+    if (player.ended) {
+      try { player.currentTime = 0; } catch (err) {}
+    }
+    var p = player.play();
+    if (p && p.catch) p.catch(function () { updatePlayBtn(); });
+    updatePlayBtn();
   }
   playBtn.addEventListener('click', function () {
     if (!hasFile) { fileInput.click(); return; }
     ensureGraph(); resumeCtx();
-    if (player.paused) {
-      var p = player.play();
-      if (p && p.catch) p.catch(function () {});
+    if (player.paused || player.ended) {
+      playFromCue();
     } else {
       player.pause();
     }
@@ -639,11 +660,24 @@
     player.pause();
     try { player.currentTime = 0; } catch (err) {}
     updatePlayBtn();
+    updateTime();
+    if (!recording) setRecStatus('READY — PRESS START OR RECORD');
   });
   player.addEventListener('play', updatePlayBtn);
   player.addEventListener('pause', updatePlayBtn);
-  player.addEventListener('ended', updatePlayBtn);
-  player.addEventListener('loadedmetadata', function () { updateTime(); });
+  player.addEventListener('ended', function () {
+    updatePlayBtn();
+    if (!recording) setRecStatus('READY — PRESS START OR RECORD');
+  });
+  player.addEventListener('seeked', updatePlayBtn);
+  player.addEventListener('loadedmetadata', function () {
+    /* Keep the cue at 0:00 after a fresh load — never autoplay. */
+    if (hasFile && player.paused && isAtStart()) {
+      try { player.currentTime = 0; } catch (err) {}
+    }
+    updateTime();
+    updatePlayBtn();
+  });
 
   seek.addEventListener('input', function () {
     seeking = true;
@@ -795,6 +829,14 @@
     if (!fmt) { setRecStatus('NO SUPPORTED VIDEO FORMAT IN THIS BROWSER'); return; }
     if (!ensureGraph()) { setRecStatus('AUDIO ENGINE UNAVAILABLE — CANNOT RECORD'); return; }
     resumeCtx();
+    /* RECORD from cue: if the track ended, seek to 0 first so the new
+       take starts from the very beginning. If already playing, leave the
+       position alone — capture starts from where playback is now. */
+    var recWasEnded = hasFile && (player.ended || (isFinite(player.duration) && player.duration > 0 && player.currentTime >= player.duration - 0.05 && player.paused));
+    if (recWasEnded) {
+      try { player.currentTime = 0; } catch (e0) {}
+    }
+    var recShouldStartPlayback = hasFile && player.paused;
     try {
       if (!recDest) {
         recDest = audioCtx.createMediaStreamDestination();
@@ -837,6 +879,17 @@
     recTimer = setInterval(function () {
       recTimeEl.textContent = fmtRecTime(performance.now() - recStart);
     }, 250);
+    /* Start playback together with recording when cued / paused, so a
+       freshly loaded track is captured from the very beginning (or from
+       the current cue point when paused mid-track). */
+    if (recShouldStartPlayback) {
+      if (recWasEnded) {
+        try { player.currentTime = 0; } catch (e1) {}
+      }
+      var rp = player.play();
+      if (rp && rp.catch) rp.catch(function () { updatePlayBtn(); });
+      updatePlayBtn();
+    }
   }
 
   function stopRecording() {
